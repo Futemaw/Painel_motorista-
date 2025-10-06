@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Motorista: Versão Eficiência</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; color: #333; }
+        h1, h2 { text-align: center; color: #007bff; }
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        /* Botões de Navegação */
+        #nav-buttons { text-align: center; margin-bottom: 20px; }
+        .nav-btn { background-color: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 1em; margin: 0 5px; }
+        .nav-btn:hover { background-color: #0056b3; }
+
+        /* Estilos Comuns de Seções */
+        #form-lancamento, #painel-kpis, #relatorio-content, #configuracoes-veiculo {
+            background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); margin-bottom: 30px;
+        }
+        
+        /* Estilos do Formulário */
+        .form-row { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px; }
+        .form-row > div { flex: 1; min-width: 150px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        input[type="number"], input[type="text"], input[type="date"], select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        
+        .btn-acao { padding: 5px 8px; font-size: 0.75em; margin: 2px; border: none; border-radius: 3px; cursor: pointer; }
+        .btn-editar { background-color: #ffc107; color: #333; }
+        .btn-excluir { background-color: #dc3545; color: white; }
+        .btn-salvar { background-color: #28a745; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 1em; margin-top: 10px; }
+        .btn-salvar:hover { background-color: #1e7e34; }
+        #btn-limpar-dados { background-color: #dc3545; margin-left: 10px; }
+        #btn-limpar-dados:hover { background-color: #c82333; }
+
+        /* Estilos de KPI */
+        .receita { color: #28a745; font-weight: bold; }
+        .despesa { color: #dc3545; font-weight: bold; }
+        .kpis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .kpi-card { background-color: #e9ecef; padding: 15px; border-radius: 6px; text-align: center; }
+        .kpi-title { font-size: 0.9em; color: #555; margin-bottom: 5px; }
+        .kpi-value { font-size: 1.5em; font-weight: bold; color: #007bff; }
+        .kpi-value.positivo { color: #28a745; }
+        .kpi-value.negativo { color: #dc3545; }
+
+        /* Estilos da Tabela */
+        #tabela-lancamentos { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        #tabela-lancamentos th, #tabela-lancamentos td { border: 1px solid #ddd; padding: 8px; text-align: center; font-size: 0.85em; }
+        #tabela-lancamentos th { background-color: #007bff; color: white; }
+        
+        /* Estilos da Seção de Relatório */
+        .relatorio-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .relatorio-header select { padding: 8px; border-radius: 4px; }
+        .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Painel Motorista: Gestão de Custos e Lucro</h1>
+
+        <div id="nav-buttons">
+            <button class="nav-btn" onclick="mostrarPainel('principal')">Lançamentos / KPIs</button>
+            <button class="nav-btn" onclick="mostrarPainel('consolidado')">Consolidado e Gráficos</button>
+            <button class="nav-btn" onclick="mostrarPainel('config')">Configurações e Custos Fixos</button>
+        </div>
+
+        <div id="painel-principal">
+            
+            <div id="form-lancamento">
+                <h2>Novo Lançamento Diário</h2>
+                <div class="form-row">
+                    <div><label for="data">Data:</label><input type="date" id="data" required></div>
+                    <div><label for="uber">Ganhos Uber (R$):</label><input type="number" id="uber" value="0" step="0.01"></div>
+                    <div><label for="99taxi">Ganhos 99Taxi (R$):</label><input type="number" id="99taxi" value="0" step="0.01"></div>
+                    <div><label for="ganhos_extras">Ganhos Extras/Gorjetas (R$):</label><input type="number" id="ganhos_extras" value="0" step="0.01"></div>
+                </div>
+    
+                <div class="form-row">
+                    <div><label for="km">Km Rodados TOTAL (km):</label><input type="number" id="km" value="0" step="0.1"></div>
+                    <div><label for="horas">Horas Trabalhadas (h):</label><input type="number" id="horas" value="0" step="0.1"></div>
+                    <div><label for="tempo_online">Tempo Online (h):</label><input type="number" id="tempo_online" value="0" step="0.1"></div>
+                    <div><label for="viagens">Quantidade de Viagens:</label><input type="number" id="viagens" value="0" step="1"></div>
+                </div>
+
+                <div class="form-row">
+                    <div><label for="preco_litro">Preço do Litro (R$/L):</label><input type="number" id="preco_litro" value="0" step="0.01"></div>
+                    <div><label for="combustivel_gasto">Consumo Combustível (Litros):</label><input type="number" id="combustivel_gasto" value="0" step="0.1"></div>
+                    <div><label for="outras_despesas">Outras Despesas (R$):</label><input type="number" id="outras_despesas" value="0" step="0.01"></div>
+                </div>
+
+                <div class="form-row">
+                    <div style="flex-grow: 3;"><label for="descricao">Descrição (opcional):</label><input type="text" id="descricao" placeholder="Pedágios, lavagem, etc."></div>
+                </div>
+    
+                <button class="btn-salvar" onclick="adicionarLancamento()">Adicionar Lançamento</button>
+                <button id="btn-limpar-dados" onclick="limparTodosOsDados()">Limpar Todos os Dados Salvos</button>
+            </div>
+    
+            <div id="painel-kpis">
+                <h2>Indicadores de Desempenho (KPIs) - Totais Consolidados</h2>
+                <div class="kpis-grid">
+                    <div class="kpi-card"><div class="kpi-title">Faturamento Total (R$)</div><div class="kpi-value receita" id="total-faturamento">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Custo Operacional Total (R$)</div><div class="kpi-value negativo" id="total-custos">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Lucro BRUTO Total (R$)</div><div class="kpi-value positivo" id="lucro-total">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">**Lucro LÍQUIDO Real (R$)**</div><div class="kpi-value positivo" id="lucro-liquido">R$ 0,00</div></div>
+                    
+                    <div class="kpi-card"><div class="kpi-title">**Taxa de Ocupação (%)**</div><div class="kpi-value" id="taxa-ocupacao">0.00%</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Lucro Líquido por KM Rodado (R$/km)</div><div class="kpi-value positivo" id="lucro-liquido-km">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Depreciação por KM (R$/km)</div><div class="kpi-value negativo" id="depreciacao-km">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Lucro Líquido por Hora (R$/h)</div><div class="kpi-value positivo" id="lucro-liquido-hora">R$ 0,00</div></div>
+                </div>
+            </div>
+    
+            <h2>Histórico de Lançamentos</h2>
+            <table id="tabela-lancamentos">
+                <thead>
+                    <tr>
+                        <th>Data</th><th>Total Fat. (R$)</th><th>Horas Trab. (h)</th><th>Tempo Online (h)</th><th>Viagens</th>
+                        <th>KM Total (km)</th><th>Custo Comb. (R$)</th>
+                        <th>Total Custo Op. (R$)</th><th>Lucro Bruto (R$)</th><th>**Ações**</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div id="painel-config" style="display: none;">
+            <h2>Configurações do Veículo e Custos Fixos</h2>
+            <div id="configuracoes-veiculo">
+                <div class="form-row">
+                    <div><label for="valor_veiculo">Valor de Mercado do Veículo (R$):</label><input type="number" id="valor_veiculo" value="40000" step="100"></div>
+                    <div><label for="km_atual">KM Atual do Veículo (km):</label><input type="number" id="km_atual" value="10000" step="100"></div>
+                    <div><label for="custo_mensal">Custo Fixo Mensal (R$):</label><input type="number" id="custo_mensal" value="500" step="10"></div>
+                    <div><label for="dias_trabalhados_mes">Dias Trabalhados/Mês (média):</label><input type="number" id="dias_trabalhados_mes" value="25" step="1"></div>
+                    <div><label for="vida_util_km">Vida Útil do Veículo (km):</label><input type="number" id="vida_util_km" value="250000" step="1000"></div>
+                </div>
+                <button class="btn-salvar" onclick="salvarConfiguracoes()">Salvar Configurações</button>
+
+                <h3 style="margin-top: 20px;">Indicadores Calculados (Baseado em Suas Configurações):</h3>
+                <div class="kpis-grid">
+                    <div class="kpi-card"><div class="kpi-title">Custo Fixo Diário (R$/dia)</div><div class="kpi-value negativo" id="cfg-custo-diario">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Depreciação por KM (R$/km)</div><div class="kpi-value negativo" id="cfg-depreciacao-km">R$ 0,00</div></div>
+                    <div class="kpi-card"><div class="kpi-title">**Custo KM Rodado Real (R$/km)**</div><div class="kpi-value negativo" id="cfg-custo-km-real">R$ 0,00</div></div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="painel-consolidado" style="display: none;">
+            <h2>Relatórios e Gráficos</h2>
+
+            <div class="relatorio-header">
+                <h3>Visualização:</h3>
+                <select id="select-mes" onchange="gerarRelatorio()">
+                    </select>
+            </div>
+
+            <div id="relatorio-content">
+                <div class="chart-grid">
+                    <div>
+                        <h3>Faturamento Diário (Apps)</h3>
+                        <canvas id="faturamentoDiarioChart" height="200"></canvas>
+                    </div>
+                    <div>
+                        <h3>Lucro Líquido Real Diário</h3>
+                        <canvas id="lucroCustoChart" height="200"></canvas>
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 30px;">Produtividade e Eficiência</h3>
+                <div class="chart-grid">
+                    <div>
+                        <h3>Lucro por KM Rodado Diário (R$/km)</h3>
+                        <canvas id="produtividadeChart" height="200"></canvas>
+                    </div>
+                    <div>
+                        <h3>Taxa de Ocupação Diária (%)</h3>
+                        <canvas id="taxaOcupacaoChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY_LANCAMENTOS = 'painelMotoristaLancamentos';
+        const STORAGE_KEY_CONFIG = 'painelMotoristaConfig';
+        let lancamentos = [];
+        let config = {}; 
+        let faturamentoChart, lucroCustoChart, produtividadeChart, taxaOcupacaoChart; 
+
+        const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho','Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+        // --- Funções de Navegação e Inicialização ---
+
+        function mostrarPainel(painelId) {
+            document.getElementById('painel-principal').style.display = 'none';
+            document.getElementById('painel-consolidado').style.display = 'none';
+            document.getElementById('painel-config').style.display = 'none';
+            
+            document.getElementById('painel-' + painelId).style.display = 'block';
+
+            if (painelId === 'consolidado') {
+                preencherSelectMes();
+                gerarRelatorio();
+            } else if (painelId === 'config') {
+                 carregarConfiguracoes();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+             carregarConfiguracoes(); 
+             carregarLancamentos();   
+             mostrarPainel('principal');
+        });
+
+        // --- Funções de Configuração ---
+
+        function carregarConfiguracoes() {
+            const storedConfig = localStorage.getItem(STORAGE_KEY_CONFIG);
+            if (storedConfig) {
+                config = JSON.parse(storedConfig);
+            } else {
+                 // Valores padrão
+                config = {
+                    valor_veiculo: 40000,
+                    km_atual: 10000,
+                    custo_mensal: 500,
+                    dias_trabalhados_mes: 25,
+                    vida_util_km: 250000
+                };
+            }
+
+            // Preenche o formulário de config
+            document.getElementById('valor_veiculo').value = config.valor_veiculo;
+            document.getElementById('km_atual').value = config.km_atual;
+            document.getElementById('custo_mensal').value = config.custo_mensal;
+            document.getElementById('dias_trabalhados_mes').value = config.dias_trabalhados_mes;
+            document.getElementById('vida_util_km').value = config.vida_util_km;
+            
+            calcularIndicadoresConfig();
+        }
+
+        function salvarConfiguracoes() {
+            config.valor_veiculo = parseFloat(document.getElementById('valor_veiculo').value) || 0;
+            config.km_atual = parseFloat(document.getElementById('km_atual').value) || 0;
+            config.custo_mensal = parseFloat(document.getElementById('custo_mensal').value) || 0;
+            config.dias_trabalhados_mes = parseInt(document.getElementById('dias_trabalhados_mes').value) || 1;
+            config.vida_util_km = parseFloat(document.getElementById('vida_util_km').value) || 1;
+
+            localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+            calcularIndicadoresConfig();
+            calcularKpis(); 
+            renderizarTabela(); 
+            alert("Configurações salvas com sucesso!");
+        }
+
+        function calcularIndicadoresConfig() {
+            const diasMes = config.dias_trabalhados_mes > 0 ? config.dias_trabalhados_mes : 1;
+            const vidaUtil = config.vida_util_km > 0 ? config.vida_util_km : 1;
+
+            const custoFixoDiario = config.custo_mensal / diasMes;
+            const depreciacaoPorKm = (config.valor_veiculo / vidaUtil) || 0;
+            
+            document.getElementById('cfg-custo-diario').textContent = formatarMoeda(custoFixoDiario);
+            document.getElementById('cfg-depreciacao-km').textContent = formatarMoeda(depreciacaoPorKm);
+            document.getElementById('cfg-custo-km-real').textContent = formatarMoeda(depreciacaoPorKm);
+
+            config.custoFixoDiario = custoFixoDiario;
+            config.depreciacaoPorKm = depreciacaoPorKm;
+        }
+
+        // --- Funções de Lançamento e Salvamento ---
+
+        function carregarLancamentos() {
+            const storedData = localStorage.getItem(STORAGE_KEY_LANCAMENTOS);
+            if (storedData) {
+                lancamentos = JSON.parse(storedData);
+            }
+             const today = new Date().toISOString().split('T')[0];
+             document.getElementById('data').value = today;
+
+             renderizarTabela();
+             calcularKpis();
+        }
+
+        function salvarLancamentos() {
+            localStorage.setItem(STORAGE_KEY_LANCAMENTOS, JSON.stringify(lancamentos));
+        }
+
+        function limparTodosOsDados() {
+            if (confirm("ATENÇÃO: Você tem certeza que deseja apagar TODOS os lançamentos salvos? Esta ação é irreversível.")) {
+                localStorage.removeItem(STORAGE_KEY_LANCAMENTOS);
+                lancamentos = [];
+                renderizarTabela();
+                calcularKpis();
+                mostrarPainel('principal');
+                alert("Dados apagados com sucesso!");
+            }
+        }
+
+        function adicionarLancamento() {
+            const data = document.getElementById('data').value;
+            const uber = parseFloat(document.getElementById('uber').value) || 0;
+            const taxi99 = parseFloat(document.getElementById('99taxi').value) || 0;
+            const ganhosExtras = parseFloat(document.getElementById('ganhos_extras').value) || 0;
+            const tempoOnline = parseFloat(document.getElementById('tempo_online').value) || 0; // MANTIDO
+            const km = parseFloat(document.getElementById('km').value) || 0;
+            const horas = parseFloat(document.getElementById('horas').value) || 0;
+            const viagens = parseInt(document.getElementById('viagens').value) || 0;
+            const outrasDespesas = parseFloat(document.getElementById('outras_despesas').value) || 0;
+            const precoLitro = parseFloat(document.getElementById('preco_litro').value) || 0;
+            const combustivelGasto = parseFloat(document.getElementById('combustivel_gasto').value) || 0;
+            const descricao = document.getElementById('descricao').value;
+
+            if (!data) {
+                alert("Por favor, preencha a Data.");
+                return;
+            }
+
+            const valorCombustivel = precoLitro * combustivelGasto;
+            
+            const totalFaturamento = uber + taxi99 + ganhosExtras;
+            const totalCustoOperacional = valorCombustivel + outrasDespesas;
+            const lucroBrutoDiario = totalFaturamento - totalCustoOperacional;
+            
+            // Cálculos Reais (Com Custos Fixos e Depreciação)
+            const custoDepreciacao = km * (config.depreciacaoPorKm || 0);
+            const custoFixoDiario = (config.custoFixoDiario || 0);
+            const totalCustoReal = totalCustoOperacional + custoDepreciacao + custoFixoDiario;
+            
+            const lucroLiquidoDiario = totalFaturamento - totalCustoReal;
+
+            // Novos KPIs por Lançamento
+            const lucroLiquidoPorKm = km > 0 ? lucroLiquidoDiario / km : 0;
+            const lucroLiquidoPorHora = horas > 0 ? lucroLiquidoDiario / horas : 0;
+            const taxaOcupacao = (tempoOnline > 0 && horas > 0) ? (horas / tempoOnline) * 100 : 0;
+
+
+            const novoLancamento = {
+                data, descricao, uber, taxi99, ganhosExtras, totalFaturamento, 
+                km, horas, tempoOnline, viagens,
+                precoLitro, combustivelGasto, valorCombustivel, outrasDespesas, 
+                totalCustoOperacional, lucroBrutoDiario, 
+                custoDepreciacao, custoFixoDiario, totalCustoReal, lucroLiquidoDiario,
+                lucroLiquidoPorKm, lucroLiquidoPorHora, taxaOcupacao
+            };
+
+            // Adiciona ou substitui o lançamento pela data
+            lancamentos = lancamentos.filter(l => l.data !== data);
+            lancamentos.push(novoLancamento);
+            lancamentos.sort((a, b) => new Date(a.data) - new Date(b.data)); 
+            
+            salvarLancamentos();
+            renderizarTabela();
+            calcularKpis();
+            limparFormulario();
+        }
+
+        // --- Funções de Deletar e Editar Lançamentos ---
+
+        function deletarLancamento(data) {
+            if (confirm(`Tem certeza que deseja excluir o lançamento da data ${data.split('-').reverse().join('/')}?`)) {
+                lancamentos = lancamentos.filter(l => l.data !== data);
+                salvarLancamentos();
+                renderizarTabela();
+                calcularKpis();
+                alert(`Lançamento de ${data.split('-').reverse().join('/')} excluído com sucesso.`);
+            }
+        }
+
+        function editarLancamento(data) {
+            const l = lancamentos.find(l => l.data === data);
+            if (l) {
+                document.getElementById('data').value = l.data;
+                document.getElementById('uber').value = l.uber;
+                document.getElementById('99taxi').value = l.taxi99;
+                document.getElementById('ganhos_extras').value = l.ganhosExtras;
+                document.getElementById('tempo_online').value = l.tempoOnline; 
+                document.getElementById('km').value = l.km;
+                document.getElementById('horas').value = l.horas;
+                document.getElementById('viagens').value = l.viagens;
+                document.getElementById('outras_despesas').value = l.outrasDespesas;
+                document.getElementById('preco_litro').value = l.precoLitro;
+                document.getElementById('combustivel_gasto').value = l.combustivelGasto;
+                document.getElementById('descricao').value = l.descricao;
+                alert(`Dados de ${data.split('-').reverse().join('/')} carregados no formulário. Edite e clique em 'Adicionar Lançamento' para salvar.`);
+            }
+        }
+
+        // --- Funções de Renderização e KPI ---
+
+        function renderizarTabela() {
+            const tbody = document.querySelector('#tabela-lancamentos tbody');
+            tbody.innerHTML = ''; 
+            
+            lancamentos.forEach(l => {
+                const row = tbody.insertRow();
+                row.insertCell().textContent = l.data.split('-').reverse().join('/'); 
+                row.insertCell().innerHTML = `<span class="receita">${formatarMoeda(l.totalFaturamento)}</span>`;
+                row.insertCell().textContent = formatarNumero(l.horas, 1);
+                row.insertCell().textContent = formatarNumero(l.tempoOnline, 1); // MANTIDO
+                row.insertCell().textContent = l.viagens;
+                row.insertCell().textContent = formatarNumero(l.km, 1);
+                row.insertCell().textContent = formatarMoeda(l.valorCombustivel);
+                row.insertCell().innerHTML = `<span class="despesa">${formatarMoeda(l.totalCustoOperacional)}</span>`;
+                row.insertCell().innerHTML = `<span class="${l.lucroBrutoDiario >= 0 ? 'receita' : 'despesa'}">${formatarMoeda(l.lucroBrutoDiario)}</span>`;
+                
+                // CÉLULA DE AÇÕES CORRIGIDA
+                const acoesCell = row.insertCell();
+                acoesCell.innerHTML = `
+                    <button class="btn-acao btn-editar" onclick="editarLancamento('${l.data}')">E</button>
+                    <button class="btn-acao btn-excluir" onclick="deletarLancamento('${l.data}')">X</button>
+                `;
+            });
+        }
+
+        function calcularKpis() {
+            if (lancamentos.length === 0) {
+                document.querySelectorAll('.kpi-value').forEach(el => el.textContent = 'R$ 0,00');
+                document.getElementById('taxa-ocupacao').textContent = '0.00%';
+                document.getElementById('depreciacao-km').textContent = formatarMoeda(config.depreciacaoPorKm || 0);
+                document.getElementById('custo-fixo-diario').textContent = formatarMoeda(config.custoFixoDiario || 0);
+                return;
+            }
+
+            const totalFat = lancamentos.reduce((acc, l) => acc + l.totalFaturamento, 0);
+            const totalCustoOp = lancamentos.reduce((acc, l) => acc + l.totalCustoOperacional, 0);
+            const totalHoras = lancamentos.reduce((acc, l) => acc + l.horas, 0);
+            const totalOnline = lancamentos.reduce((acc, l) => acc + l.tempoOnline, 0); // MANTIDO
+            const totalKm = lancamentos.reduce((acc, l) => acc + l.km, 0);
+            const totalLucroBruto = totalFat - totalCustoOp;
+            
+            const totalCustoReal = lancamentos.reduce((acc, l) => acc + l.totalCustoReal, 0);
+            const totalLucroLiquido = totalFat - totalCustoReal;
+
+            const divisorKm = totalKm > 0 ? totalKm : 1;
+            const divisorHoras = totalHoras > 0 ? totalHoras : 1;
+            const divisorOnline = totalOnline > 0 ? totalOnline : 1;
+
+            const lucroLiquidoKm = totalLucroLiquido / divisorKm;
+            const lucroLiquidoHora = totalLucroLiquido / divisorHoras;
+            const taxaOcupacao = (totalHoras / divisorOnline) * 100; // MANTIDO
+
+
+            document.getElementById('total-faturamento').textContent = formatarMoeda(totalFat);
+            document.getElementById('total-custos').textContent = formatarMoeda(totalCustoOp);
+            document.getElementById('lucro-total').textContent = formatarMoeda(totalLucroBruto);
+            
+            document.getElementById('lucro-liquido').textContent = formatarMoeda(totalLucroLiquido);
+            document.getElementById('lucro-liquido').className = `kpi-value ${totalLucroLiquido >= 0 ? 'positivo' : 'negativo'}`;
+            
+            document.getElementById('taxa-ocupacao').textContent = formatarNumero(taxaOcupacao, 2) + '%';
+            document.getElementById('taxa-ocupacao').className = `kpi-value ${taxaOcupacao > 50 ? 'positivo' : ''}`; // Cor opcional para boa taxa
+            
+            document.getElementById('lucro-liquido-km').textContent = formatarMoeda(lucroLiquidoKm);
+            document.getElementById('depreciacao-km').textContent = formatarMoeda(config.depreciacaoPorKm || 0);
+            document.getElementById('custo-fixo-diario').textContent = formatarMoeda(config.custoFixoDiario || 0);
+            document.getElementById('lucro-liquido-hora').textContent = formatarMoeda(lucroLiquidoHora);
+            
+            document.getElementById('lucro-total').className = `kpi-value ${totalLucroBruto >= 0 ? 'positivo' : 'negativo'}`;
+        }
+
+        // --- Funções de Gráficos e Relatórios ---
+        
+        // ... (Funções de preencherSelectMes e gerarRelatorio mantidas e ajustadas) ...
+        function preencherSelectMes() {
+            const select = document.getElementById('select-mes');
+            select.innerHTML = '';
+            
+            if (lancamentos.length === 0) {
+                 const optionNone = document.createElement('option');
+                optionNone.value = 'none';
+                optionNone.textContent = 'Nenhum dado disponível';
+                select.appendChild(optionNone);
+                return;
+            }
+
+            const mesesRegistrados = new Set(lancamentos.map(l => l.data.substring(0, 7)));
+            
+            const todosOsMeses = Array.from(mesesRegistrados)
+                .sort((a, b) => new Date(a) - new Date(b))
+                .reverse();
+            
+            const optionAll = document.createElement('option');
+            optionAll.value = 'all';
+            optionAll.textContent = 'Todos os Meses';
+            select.appendChild(optionAll);
+
+            todosOsMeses.forEach(mesAno => {
+                const [ano, mes] = mesAno.split('-');
+                const option = document.createElement('option');
+                option.value = mesAno;
+                option.textContent = `${MESES[parseInt(mes) - 1]}/${ano}`;
+                select.appendChild(option);
+            });
+
+            select.value = todosOsMeses.length > 0 ? todosOsMeses[0] : 'all';
+        }
+
+        function gerarRelatorio() {
+            const mesSelecionado = document.getElementById('select-mes').value;
+            let dadosFiltrados;
+            
+            if (mesSelecionado === 'none' || lancamentos.length === 0) {
+                 if (faturamentoChart) faturamentoChart.destroy();
+                if (lucroCustoChart) lucroCustoChart.destroy();
+                if (produtividadeChart) produtividadeChart.destroy();
+                if (taxaOcupacaoChart) taxaOcupacaoChart.destroy();
+                return;
+            }
+
+            if (mesSelecionado === 'all') { dadosFiltrados = lancamentos; } 
+            else { dadosFiltrados = lancamentos.filter(l => l.data.startsWith(mesSelecionado)); }
+            
+            const dadosPorDia = dadosFiltrados.reduce((acc, l) => {
+                const dia = l.data;
+                if (!acc[dia]) {
+                    acc[dia] = { data: dia, uber: 0, taxi99: 0, ganhosExtras: 0, totalCustoReal: 0, lucroLiquidoDiario: 0, km: 0, horas: 0, tempoOnline: 0 };
+                }
+                acc[dia].uber += l.uber;
+                acc[dia].taxi99 += l.taxi99;
+                acc[dia].ganhosExtras += l.ganhosExtras;
+                acc[dia].totalCustoReal += l.totalCustoReal;
+                acc[dia].lucroLiquidoDiario += l.lucroLiquidoDiario;
+                acc[dia].km += l.km;
+                acc[dia].horas += l.horas;
+                acc[dia].tempoOnline += l.tempoOnline;
+                return acc;
+            }, {});
+
+            const dadosArray = Object.values(dadosPorDia).sort((a, b) => new Date(a.data) - new Date(b.data));
+
+            const labels = dadosArray.map(d => d.data.split('-').reverse().join('/'));
+            const uberData = dadosArray.map(d => d.uber);
+            const taxi99Data = dadosArray.map(d => d.taxi99);
+            const ganhosExtrasData = dadosArray.map(d => d.ganhosExtras);
+            const lucroLiquidoData = dadosArray.map(d => d.lucroLiquidoDiario);
+            const custoRealData = dadosArray.map(d => d.totalCustoReal);
+            
+            const lucroPorKmData = dadosArray.map(d => d.lucroLiquidoDiario / (d.km || 1));
+            const taxaOcupacaoData = dadosArray.map(d => (d.horas / (d.tempoOnline || 1)) * 100);
+            
+
+            criarFaturamentoDiarioChart(labels, uberData, taxi99Data, ganhosExtrasData);
+            criarLucroCustoChart(labels, lucroLiquidoData, custoRealData);
+            criarLucroKmChart(labels, lucroPorKmData);
+            criarTaxaOcupacaoChart(labels, taxaOcupacaoData); 
+        }
+
+        function criarFaturamentoDiarioChart(labels, uberData, taxi99Data, ganhosExtrasData) {
+            if (faturamentoChart) faturamentoChart.destroy();
+            const ctx = document.getElementById('faturamentoDiarioChart').getContext('2d');
+            faturamentoChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Uber (R$)', data: uberData, backgroundColor: 'rgba(0, 123, 255, 0.7)',
+                    }, {
+                        label: '99Taxi (R$)', data: taxi99Data, backgroundColor: 'rgba(255, 193, 7, 0.7)',
+                    }, {
+                        label: 'Extras (R$)', data: ganhosExtrasData, backgroundColor: 'rgba(40, 167, 69, 0.7)',
+                    }]
+                },
+                options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+            });
+        }
+        
+        function criarLucroCustoChart(labels, lucroData, custoData) {
+            if (lucroCustoChart) lucroCustoChart.destroy();
+            const ctx = document.getElementById('lucroCustoChart').getContext('2d');
+            lucroCustoChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Lucro LÍQUIDO (R$)', data: lucroData, borderColor: 'rgba(40, 167, 69, 1)', backgroundColor: 'rgba(40, 167, 69, 0.2)', fill: false, tension: 0.1
+                    }, {
+                        label: 'Custo REAL Total (R$)', data: custoData, borderColor: 'rgba(220, 53, 69, 1)', backgroundColor: 'rgba(220, 53, 69, 0.2)', fill: false, tension: 0.1
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: false } } }
+            });
+        }
+
+        function criarLucroKmChart(labels, lucroPorKmData) {
+            if (produtividadeChart) produtividadeChart.destroy();
+            const ctx = document.getElementById('produtividadeChart').getContext('2d');
+            produtividadeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Lucro Líquido por KM Rodado (R$/km)', data: lucroPorKmData, backgroundColor: 'rgba(0, 123, 255, 0.7)',
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: false } } }
+            });
+        }
+        
+        function criarTaxaOcupacaoChart(labels, taxaOcupacaoData) {
+            if (taxaOcupacaoChart) taxaOcupacaoChart.destroy();
+            const ctx = document.getElementById('taxaOcupacaoChart').getContext('2d');
+            taxaOcupacaoChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Taxa de Ocupação (%)', data: taxaOcupacaoData, backgroundColor: 'rgba(23, 162, 184, 0.7)', borderColor: 'rgba(23, 162, 184, 1)', fill: true, tension: 0.3
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true, max: 100 } } }
+            });
+        }
+
+
+        // --- Funções Auxiliares ---
+        function formatarMoeda(valor) {
+            return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+        }
+        function formatarNumero(valor, decimais) {
+            return valor.toLocaleString('pt-BR', { minimumFractionDigits: decimais, maximumFractionDigits: decimais });
+        }
+        function limparFormulario() {
+            document.getElementById('uber').value = '0';
+            document.getElementById('99taxi').value = '0';
+            document.getElementById('ganhos_extras').value = '0';
+            document.getElementById('tempo_online').value = '0';
+            document.getElementById('km').value = '0';
+            document.getElementById('horas').value = '0';
+            document.getElementById('viagens').value = '0';
+            document.getElementById('outras_despesas').value = '0';
+            document.getElementById('preco_litro').value = '0';
+            document.getElementById('combustivel_gasto').value = '0';
+            document.getElementById('descricao').value = '';
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('data').value = today;
+        }
+        
+    </script>
+
+</body>
+</html>
